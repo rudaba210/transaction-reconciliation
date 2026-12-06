@@ -1,0 +1,71 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ finding.reference }} · Exception review</title>
+  <link rel="stylesheet" href="{% static 'dashboard.css' %}?v=7">
+</head>
+<body>
+<main>
+  <nav class="account-bar" aria-label="Account">
+    <a href="{% url 'run-results' run.pk %}">Back to reconciliation results</a>
+    <form method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button class="secondary">Sign out</button>
+    </form>
+  </nav>
+  <header class="hero">
+    <div>
+      <h1>{{ finding.reference }}</h1>
+      <p>{{ finding.status }} · {{ finding.currency }}</p>
+    </div>
+    <div class="review-header-actions">
+      <p>Review status: <strong>{% if decision %}Resolved{% else %}Open{% endif %}</strong></p>
+      {% if not decision and can_resolve %}
+      <a class="secondary export-button" href="#id_note">Resolve exception</a>
+      {% endif %}
+    </div>
+  </header>
+  <section class="panel upload-panel" aria-labelledby="comparison">
+    <h2 id="comparison">Source comparison</h2>
+    <div class="fields">
+      <div class="file-field"><h3>Internal ledger</h3>
+        {% for row in finding.ledger %}<div>{{ row }}</div>{% empty %}<div>No entry</div>{% endfor %}
+      </div>
+      <div class="file-field"><h3>Payment provider</h3>
+        {% for row in finding.provider %}<div>{{ row }}</div>{% empty %}<div>No entry</div>{% endfor %}
+      </div>
+    </div>
+  </section>
+  {% if candidates %}
+  <section class="panel upload-panel">{% include "candidate_list.html" %}</section>
+  {% endif %}
+  {% if not decision and can_resolve %}
+  <section class="panel upload-panel" aria-labelledby="resolve">
+    <h2 id="resolve">Resolve exception</h2>
+    <form method="post" class="review-form">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% if form.candidate.field.choices|length > 1 or form.candidate.errors %}
+        <p>{{ form.candidate.label_tag }}{{ form.candidate }}{{ form.candidate.errors }}</p>
+      {% endif %}
+      <p>{{ form.note.label_tag }}{{ form.note }}{{ form.note.errors }}</p>
+      <button type="submit">Mark resolved</button>
+    </form>
+  </section>
+  {% endif %}
+  <section class="panel upload-panel" aria-labelledby="history">
+    <h2 id="history">Decision history</h2>
+    {% if decision %}
+      <p><strong>Resolved by {{ decision.reviewer_name }}</strong> · <time datetime="{{ decision.created_at|date:'c' }}">{{ decision.created_at|date:"j M Y, H:i T" }}</time></p>
+      {% if partner %}<p>Confirmed match with <a href="{% url 'exception-detail' run.pk decision.matched_finding_index %}">{{ partner.reference }}</a>.</p>{% endif %}
+      <p class="review-note">{{ decision.note }}</p>
+    {% else %}
+      <p>No decision has been recorded.{% if not can_resolve %} A reviewer can resolve this exception.{% endif %}</p>
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>

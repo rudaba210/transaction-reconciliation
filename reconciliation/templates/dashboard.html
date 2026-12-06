@@ -1,0 +1,188 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Transaction Reconciliation</title>
+  <link rel="stylesheet" href="{% static 'dashboard.css' %}?v=6">
+  <script src="{% static 'dashboard.js' %}?v=6" defer></script>
+  <script src="{% static 'upload-preview.js' %}?v=6" defer></script>
+</head>
+<body>
+<main>
+  <nav class="account-bar" aria-label="Account">
+    {% if user.is_authenticated %}
+    <a href="{% url 'run-history' %}">Run history</a>
+    <span>Signed in as {{ user.get_username }}</span>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="secondary">Sign out</button></form>
+    {% else %}
+    <a href="{% url 'login' %}">Reviewer sign in</a>
+    {% endif %}
+  </nav>
+  <header class="hero">
+    <div>
+      <h1>Transaction<br>Reconciliation</h1>
+      <p>Compare your internal ledger with a payment provider’s report.</p>
+    </div>
+    <form method="post" action="{% url 'dashboard' %}">
+      {% csrf_token %}
+      <div class="sample-actions">
+        <button class="secondary" name="action" value="sample">Load sample batch <span aria-hidden="true">↗</span></button>
+        <button class="secondary" name="action" value="corrected-sample">Compare corrected sample</button>
+      </div>
+    </form>
+  </header>
+
+  <section class="panel upload-panel" aria-labelledby="source-heading">
+    <div>
+      <h2 id="source-heading">Compare files</h2>
+      <p>Use synthetic data for this local demo.</p>
+      <div class="sample-links" aria-label="Sample CSVs">
+        <a href="{% url 'download-sample' 'ledger' %}">Download sample ledger</a>
+        <a href="{% url 'download-sample' 'provider' %}">Download sample provider CSV</a>
+        <a href="{% url 'download-sample' 'provider-corrected' %}">Download corrected provider CSV</a>
+      </div>
+    </div>
+    <form id="upload-form" data-preview-url="{% url 'preview-uploads' %}" method="post" action="{% url 'dashboard' %}" enctype="multipart/form-data">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <div class="fields">
+        {% for field in form %}
+        <div class="file-field">
+          {{ field.label_tag }}
+          {{ field }}
+          {{ field.errors }}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="form-footer">
+        <button type="submit">Compare transactions</button>
+        <button type="button" id="preview-button" class="secondary" hidden>Validate files</button>
+        <details>
+          <summary>CSV requirements</summary>
+          <p>Use UTF-8 with these columns: <code>reference</code>, <code>date</code>, <code>amount</code>, <code>currency</code>. Dates use YYYY-MM-DD. Each file supports up to 1,000 rows or 256 KB.</p>
+        </details>
+      </div>
+    </form>
+    <div id="preview-results" class="file-field preview-results" hidden>
+      <p id="preview-status" role="status"></p>
+      <ul id="preview-rows"></ul>
+      <a id="download-validation-errors" download="validation-errors.csv" hidden>Download validation errors CSV</a>
+    </div>
+  </section>
+
+  {% if run %}
+  {% if baseline %}{% include "run_comparison.html" %}{% endif %}
+  <section class="results" aria-labelledby="results-heading">
+    <div class="results-heading">
+      <h2 id="results-heading">Reconciliation results <span class="run-label">Run {{ run.pk }}</span></h2>
+      {% if user.is_authenticated %}
+      <a class="secondary export-button" href="{% url 'export-exceptions' run.pk %}">Export exceptions CSV</a>
+      {% else %}
+      <a href="{% url 'login' %}?next={% url 'run-results' run.pk %}">Sign in to export exceptions</a>
+      {% endif %}
+    </div>
+    <dl class="summary">
+      <div><dt>References compared</dt><dd>{{ run.findings|length }}</dd></div>
+      <div class="metric-matched"><dt>Matched</dt><dd>{{ matched }}</dd></div>
+      <div class="metric-exceptions"><dt>Open exceptions</dt><dd>{{ open_exceptions }}</dd></div>
+      <div><dt>Resolved exceptions</dt><dd>{{ resolved_exceptions }}</dd></div>
+    </dl>
+
+    {% if currency_totals %}
+    <details class="panel upload-panel currency-panel" open>
+      <summary>Currency totals</summary>
+      <p>Includes all rows as uploaded. Difference is ledger minus provider.</p>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Totals by currency">
+        <table>
+          <thead><tr><th scope="col">Currency</th><th scope="col">Ledger total</th><th scope="col">Provider total</th><th scope="col">Difference</th></tr></thead>
+          <tbody>
+          {% for total in currency_totals %}
+          <tr>
+            <th scope="row"><span>{{ total.currency }}</span> <button type="button" class="secondary currency-filter" data-filter-currency="{{ total.currency }}" hidden>View rows</button></th>
+            <td>{{ total.ledger }}</td><td>{{ total.provider }}</td><td>{{ total.difference }}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+    {% else %}
+    <p class="muted">Re-upload the source files to add currency totals and possible matches to this earlier run.</p>
+    {% endif %}
+
+    <div class="panel results-panel">
+      <div class="toolbar" id="results-filters" hidden>
+        <div class="control">
+          <label for="reference-query">Transaction reference</label>
+          <input id="reference-query" type="search" placeholder="Search references">
+        </div>
+        <div class="control">
+          <label for="status-filter">Result</label>
+          <select id="status-filter">
+            <option value="">All results</option>
+            <option value="exceptions">All exceptions</option>
+            <option value="open">Open exceptions</option>
+            <option value="resolved">Resolved exceptions</option>
+            <option>Matched</option>
+            <option>Amount mismatch</option>
+            <option>Duplicate reference</option>
+            <option>Missing from ledger</option>
+            <option>Missing from provider</option>
+          </select>
+        </div>
+        <div class="control">
+          <label for="currency-filter">Currency</label>
+          <select id="currency-filter"><option value="">All currencies</option></select>
+        </div>
+        <div class="control">
+          <label for="sort-order">Sort</label>
+          <select id="sort-order">
+            <option value="">Reference order</option>
+            <option value="variance">Largest amount differences by currency</option>
+          </select>
+        </div>
+        <button type="button" id="clear-filters" class="secondary">Clear filters</button>
+        <p id="visible-count" role="status"></p>
+      </div>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Transaction results">
+        <table>
+          <thead><tr>
+            <th scope="col">Reference</th><th scope="col">Currency</th>
+            <th scope="col">Internal ledger</th><th scope="col">Payment provider</th>
+            <th scope="col">Result</th>
+          </tr></thead>
+          <tbody>
+            {% for item in findings %}
+            <tr data-variance="{{ item.variance_order }}" data-reference="{{ item.reference }}" data-currency="{{ item.currency }}" data-status="{{ item.status }}" data-review-state="{% if item.resolved %}resolved{% elif item.status != "Matched" %}open{% endif %}">
+              <th scope="row">{{ item.reference }}{% if item.status != "Matched" %}<br><a href="{% url 'exception-detail' run.pk item.index %}">Review</a>{% endif %}</th>
+              <td>{{ item.currency }}</td>
+              <td>{% for row in item.ledger %}<div class="source-row">{{ row }}</div>{% empty %}<span class="muted">No entry</span>{% endfor %}</td>
+              <td>{% for row in item.provider %}<div class="source-row">{{ row }}</div>{% empty %}<span class="muted">No entry</span>{% endfor %}</td>
+              <td>
+                <span class="status {% if item.status == 'Matched' %}matched{% endif %}">{{ item.status }}</span>
+                {% if item.resolved %}<span class="status matched">Resolved</span>{% endif %}
+                <p class="reason">
+                  {% if item.status == 'Matched' %}Both files have one entry with the same reference, currency, and amount.
+                  {% elif item.status == 'Amount mismatch' %}The reference and currency match. Ledger minus provider: {{ item.variance }} {{ item.currency }}.
+                  {% elif item.status == 'Duplicate reference' %}At least one file repeats this reference in the same currency.
+                  {% elif item.status == 'Missing from ledger' %}The provider has an entry with no corresponding ledger reference in this currency.
+                  {% elif item.status == 'Missing from provider' %}The ledger has an entry with no corresponding provider reference in this currency.
+                  {% endif %}
+                </p>
+                {% include "candidate_list.html" with candidates=item.candidates %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <p class="empty" id="empty-results" hidden>No results match these filters.</p>
+      </div>
+    </div>
+  </section>
+  {% if user.is_authenticated and not baseline %}{% include "run_comparison.html" %}{% endif %}
+  {% endif %}
+</main>
+</body>
+</html>

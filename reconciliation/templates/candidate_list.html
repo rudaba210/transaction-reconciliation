@@ -1,0 +1,13 @@
+{% if candidates %}
+<details class="candidates">
+  <summary>{{ candidates.count }} possible match{{ candidates.count|pluralize:"es" }}</summary>
+  <p>These entries have the same amount and currency, with dates at most one day apart.</p>
+  <ul>
+    {% for candidate in candidates.items %}
+    <li><strong>{{ candidate.reference }}</strong> · {{ candidate.amount }} {{ candidate.currency }} · {{ candidate.date }} · row {{ candidate.row }}</li>
+    {% endfor %}
+  </ul>
+  {% if candidates.count > 5 %}<p>Showing the first five candidates.</p>{% endif %}
+  <p>This exception stays open until a reviewer records a decision.</p>
+</details>
+{% endif %}

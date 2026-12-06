@@ -1,0 +1,25 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Transaction Reconciliation</title>
+  <link rel="stylesheet" href="{% static 'dashboard.css' %}?v=3">
+</head>
+<body>
+<main>
+  <div class="panel upload-panel auth-panel">
+    <a href="{% url 'dashboard' %}">Back to dashboard</a>
+    <h1>Sign in</h1>
+    <p>Sign in to access exception details and review history.</p>
+    <form method="post" class="review-form">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <input type="hidden" name="next" value="{{ next }}">
+      <button>Sign in</button>
+    </form>
+  </div>
+</main>
+</body>
+</html>

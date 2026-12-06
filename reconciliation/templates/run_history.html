@@ -1,0 +1,44 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Run history · Transaction Reconciliation</title>
+  <link rel="stylesheet" href="{% static 'dashboard.css' %}?v=5">
+</head>
+<body>
+<main>
+  <nav class="account-bar" aria-label="Navigation"><a href="{% url 'dashboard' %}">Back to dashboard</a></nav>
+  <header class="hero"><div><h1>Run history</h1><p>Open a saved reconciliation or compare it with another run.</p></div></header>
+  <section class="panel upload-panel">
+    <form method="get" class="toolbar">
+      <div class="control"><label for="run-id">Run number</label><input id="run-id" name="run" type="number" min="1" value="{{ run_query }}"></div>
+      <div class="control"><label for="run-date">Date created (UTC)</label><input id="run-date" name="date" type="date" value="{{ date_query }}"></div>
+      <button type="submit">Find runs</button>
+      <a href="{% url 'run-history' %}">Clear</a>
+    </form>
+    {% if page.object_list %}
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Saved runs">
+      <table>
+        <thead><tr><th scope="col">Run</th><th scope="col">Created (UTC)</th><th scope="col">Actions</th></tr></thead>
+        <tbody>
+        {% for run in page %}
+        <tr><th scope="row">Run {{ run.pk }}</th><td>{{ run.created_at|date:"j M Y, H:i" }}</td>
+          <td><a href="{% url 'run-results' run.pk %}">Open</a> · <a href="{% url 'run-results' run.pk %}#compare-run">Compare</a></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <nav class="pagination" aria-label="Page navigation">
+      {% if page.has_previous %}<a href="?run={{ run_query|urlencode }}&amp;date={{ date_query|urlencode }}&amp;page={{ page.previous_page_number }}">Previous</a>{% endif %}
+      <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+      {% if page.has_next %}<a href="?run={{ run_query|urlencode }}&amp;date={{ date_query|urlencode }}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}
+    </nav>
+    {% else %}
+    <p>No runs match your search.</p>
+    {% endif %}
+  </section>
+</main>
+</body>
+</html>

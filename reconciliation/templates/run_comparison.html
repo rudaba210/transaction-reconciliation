@@ -1,0 +1,35 @@
+<section class="panel upload-panel" id="compare-run" aria-labelledby="compare-heading">
+  <h2 id="compare-heading">Compare runs</h2>
+  {% if user.is_authenticated %}
+  <form method="get" action="{% url 'run-results' run.pk %}#compare-run" class="toolbar">
+    <div class="control">
+      <label for="baseline">Earlier run number</label>
+      <input id="baseline" name="baseline" type="number" min="1" value="{{ baseline.pk|default:'' }}" required>
+    </div>
+    <button type="submit">Compare to run {{ run.pk }}</button>
+    <a href="{% url 'run-history' %}">Find a run</a>
+  </form>
+  {% endif %}
+  {% if baseline %}
+  <p>Run {{ baseline.pk }} compared with run {{ run.pk }}. This uses the original matching results for each run.</p>
+  {% if user.is_authenticated %}
+  <p><a class="secondary export-button" href="{% url 'export-comparison' run.pk baseline.pk %}">Download comparison CSV</a></p>
+  {% else %}
+  <p><a href="{% url 'login' %}?next={% url 'run-results' run.pk %}%3Fbaseline%3D{{ baseline.pk }}">Sign in to download comparison</a></p>
+  {% endif %}
+  {% if changes %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Run differences">
+    <table>
+      <thead><tr><th scope="col">Reference</th><th scope="col">Currency</th><th scope="col">Earlier result</th><th scope="col">Current result</th><th scope="col">Change</th></tr></thead>
+      <tbody>
+      {% for change in changes %}
+        <tr><th scope="row">{{ change.reference }}</th><td>{{ change.currency }}</td>
+          <td>{{ change.before|default:"—" }}</td><td>{{ change.after|default:"—" }}</td>
+          <td><span class="status{% if change.change == 'Now matched' %} matched{% endif %}">{{ change.change }}</span></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}<p>Neither run has exceptions.</p>{% endif %}
+  {% endif %}
+</section>
